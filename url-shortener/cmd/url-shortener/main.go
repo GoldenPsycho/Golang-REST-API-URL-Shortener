@@ -1,10 +1,17 @@
-package urlshortener
+package main
 
 import (
 	"fmt"
 	"log/slog"
 	"os"
-	"url-shortener/intarnal/config"
+	"url-shortener/internal/config"
+	mwLogger "url-shortener/internal/http-server/middleware/logger"
+	"url-shortener/internal/lib/logger/sl"
+	sqlite "url-shortener/internal/storage/sqlite"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	_ "github.com/mattn/go-sqlite3"
 )
 
 const (
@@ -14,6 +21,8 @@ const (
 )
 
 func main() {
+
+	// Init config
 
 	cfg := config.MustLoad()
 
@@ -27,7 +36,24 @@ func main() {
 
 	log.Debug("debug messages are enabled")
 	//: init storage : sqllite
+
+	storage, err := sqlite.New(cfg.StoragePath)
+	if err != nil {
+		log.Error("failed to open database", sl.Err(err))
+		os.Exit(1)
+	}
+
+	_ = storage
 	//: init router : chi
+
+	router := chi.NewRouter()
+
+	router.Use(middleware.RequestID)
+	router.Use(middleware.Logger)
+	router.Use(mwLogger.New(log))
+	router.Use(middleware.Recoverer)
+	router.Use(middleware.URLFormat)
+
 	//: start server
 }
 
